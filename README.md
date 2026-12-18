@@ -120,3 +120,7 @@ Partials show raw ASR for snappiness; **LLM translate runs on finals only**.
 ## License
 
 MIT
+
+### Retrieval reliability
+
+The transcript index copies provider-owned embedding buffers and rejects non-finite or dimension-mismatched vectors. An indexing or query failure is reported without corrupting the remaining transcript index. Run `npm test` for the deterministic regression tests (no model download required).

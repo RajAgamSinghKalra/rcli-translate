@@ -1044,3 +1044,23 @@ test('retrieval defer queues embeds and flush indexes them', () => {
   assert.strictEqual(embeds, 2);
   assert.strictEqual(r.pendingCount, 0);
 });
+
+test('retrieval rejects corrupted or incompatible embeddings and owns provider buffers', () => {
+  const errors = [];
+  const buffer = new Float32Array(2);
+  const indexed = createRetrieval({
+    embed(text) {
+      if (text === 'wrong') return [1, 0, 0];
+      if (text === 'nan') return [NaN, 0];
+      buffer.set(text === 'budget' ? [0, 1] : [1, 0]);
+      return buffer;
+    },
+  }, { onError: error => errors.push(error) });
+  assert.equal(indexed.add({ text: 'deadline', line: 'A' }), true);
+  assert.equal(indexed.add({ text: 'budget', line: 'B' }), true);
+  assert.equal(indexed.add({ text: 'wrong', line: 'C' }), false);
+  assert.equal(indexed.add({ text: 'nan', line: 'D' }), false);
+  assert.deepEqual(indexed.topK('deadline', 2).map(hit => hit.line), ['A', 'B']);
+  assert.deepEqual(indexed.topK('wrong'), []);
+  assert.equal(errors.length, 3);
+});

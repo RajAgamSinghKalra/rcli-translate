@@ -13,6 +13,19 @@ function dot(a, b) {
  * @param onError {(message: string) => void} non-fatal embed failures
  */
 function createRetrieval(embedder, { onError = () => {} } = {}) {
+  let dimensions = null;
+  function checkedVector(text) {
+    const vector = embedder.embed(text);
+    if (!vector || !Number.isInteger(vector.length) || vector.length === 0 ||
+        !Array.from(vector).every(Number.isFinite)) {
+      throw new Error('invalid embedding: expected a nonempty finite vector');
+    }
+    if (dimensions !== null && vector.length !== dimensions) {
+      throw new Error(`embedding dimension changed from ${dimensions} to ${vector.length}`);
+    }
+    // Some native providers reuse their output buffer on subsequent calls.
+    return Float32Array.from(vector);
+  }
   const items = [];
   const pending = []; // segments waiting to be embedded (deferred during live translate)
   let flushTimer = null;
@@ -20,7 +33,8 @@ function createRetrieval(embedder, { onError = () => {} } = {}) {
 
   function embedOne(segment) {
     try {
-      const vec = embedder.embed(segment.text);
+      const vec = checkedVector(segment.text);
+      dimensions = vec.length;
       items.push({ ...segment, vec });
       return true;
     } catch (err) {
@@ -99,7 +113,7 @@ function createRetrieval(embedder, { onError = () => {} } = {}) {
       if (items.length === 0) return [];
       let qvec;
       try {
-        qvec = embedder.embed(query);
+        qvec = checkedVector(query);
       } catch (err) {
         onError(`could not embed the question for search: ${err.message}`);
         return [];
